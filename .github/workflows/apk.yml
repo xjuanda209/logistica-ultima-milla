@@ -1,0 +1,59 @@
+# Genera el APK de depuración de la app del repartidor (movil/) sin Android Studio.
+# Se descarga desde la pestaña Actions → ejecución → Artifacts → "ultima-milla-apk" (ver docs/DESPLIEGUE.md).
+name: APK Android
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'movil/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: movil
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: movil/.nvmrc
+          cache: npm
+          cache-dependency-path: movil/package-lock.json
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Build de producción
+        run: npm run build -- --configuration production
+
+      - name: Sincronizar Capacitor
+        run: npx cap sync android
+
+      - name: Compilar APK de depuración
+        working-directory: movil/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ultima-milla-apk
+          path: movil/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
