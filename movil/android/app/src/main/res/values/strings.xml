@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Última Milla</string>
+    <string name="title_activity_main">Última Milla</string>
+    <string name="package_name">co.edu.utp.ultimamilla</string>
+    <string name="custom_url_scheme">co.edu.utp.ultimamilla</string>
+</resources>
