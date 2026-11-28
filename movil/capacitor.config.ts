@@ -1,8 +1,8 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'io.ionic.starter',
-  appName: 'movil',
+  appId: 'co.edu.utp.ultimamilla',
+  appName: 'Última Milla',
   webDir: 'www'
 };
 
