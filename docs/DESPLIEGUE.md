@@ -7,6 +7,7 @@ Tres servicios gratuitos:
 | API (Laravel) | Render (Docker, plan Free) | `backend` | `backend/Dockerfile` | contenedor en `$PORT` |
 | Web (Angular) | Vercel, proyecto `web` | `web` | `npx ng build` | `dist/web/browser` |
 | Móvil (Ionic, como PWA) | Vercel, proyecto `movil` | `movil` | `npx ng build` | `www` |
+| Móvil (APK Android) | GitHub Actions, `.github/workflows/apk.yml` | `movil` | `ng build` + `gradlew assembleDebug` | artifact `ultima-milla-apk` |
 | Base de datos | Neon, rama `production` | — | — | — |
 
 Orden: **Neon → Render → Vercel (web y movil) → volver a Render para poner `FRONTEND_URLS`**.
@@ -71,7 +72,7 @@ No hay comando de build ni de arranque: los define el `Dockerfile` (`composer in
 | `SESSION_DRIVER` | `database` | |
 | `CACHE_STORE` | `database` | |
 | `QUEUE_CONNECTION` | `sync` | La app no usa colas; así no hace falta un *worker*. |
-| `FRONTEND_URLS` | `https://<web>.vercel.app,https://<movil>.vercel.app` | Orígenes permitidos (CORS y Sanctum), separados por comas, con `https://` y sin `/` final. Se completa en el paso 4. |
+| `FRONTEND_URLS` | `https://<web>.vercel.app,https://<movil>.vercel.app` | Orígenes permitidos (CORS y Sanctum), separados por comas, con `https://` y sin `/` final. Se completa en el paso 4 (y `https://localhost` para el APK, paso 5). |
 | `SEMBRAR_DEMO` | `false` | `true` solo en un despliegue para cargar los datos ficticios (ver abajo). |
 | `IA_PROVEEDOR` | `gemini` o `groq` | |
 | `IA_MODELO` | *(vacío)* | Vacío = modelo por defecto del proveedor. |
@@ -146,6 +147,43 @@ la cámara y la ubicación; `@ionic/pwa-elements` muestra la interfaz de la cám
 
 > Las URL de *preview* de Vercel (una por rama o commit) no están en `FRONTEND_URLS`, así que no pueden llamar a la API;
 > usar la URL de producción de cada proyecto.
+
+## 5. APK de Android (GitHub Actions)
+
+La app del repartidor también se instala como APK, sin Android Studio: el workflow `.github/workflows/apk.yml` la
+compila en GitHub (Node de `movil/.nvmrc`, Java 21, `npm ci`, build de producción, `npx cap sync android` y
+`./gradlew assembleDebug`). Usa la misma URL de API que la PWA (`movil/src/environments/environment.prod.ts`).
+
+### Origen de la app en Render
+
+Dentro del APK, Capacitor sirve la app desde **`https://localhost`**, y ese es el origen que ve la API. Hay que
+agregarlo a `FRONTEND_URLS` en Render (sin `/` final), junto a las URL de Vercel:
+
+```
+FRONTEND_URLS=https://logistica-web.vercel.app,https://logistica-movil.vercel.app,https://localhost
+```
+
+Sin él, la app instalada no puede iniciar sesión (error de CORS).
+
+### Generar y descargar el APK
+
+1. Se genera solo con cada push a `main` que cambie algo en `movil/`. Para generarlo a mano: GitHub → pestaña
+   **Actions** → **APK Android** → **Run workflow** → rama `main` → **Run workflow**.
+2. Esperar a que la ejecución termine en verde (unos minutos).
+3. Abrir la ejecución → sección **Artifacts** → descargar **`ultima-milla-apk`** (hay que haber iniciado sesión en
+   GitHub; GitHub lo guarda 90 días por defecto).
+4. Descomprimir el `.zip`: adentro está `app-debug.apk`.
+
+### Instalar en Android
+
+1. Pasar `app-debug.apk` al celular (cable USB, Google Drive, correo…) y abrirlo desde el administrador de archivos.
+2. Android pide permitir **instalar apps desconocidas** para la aplicación con la que se abrió (Archivos, Drive,
+   Chrome…): aceptar y volver a tocar **Instalar**. Si Play Protect avisa que la app no es conocida, elegir
+   **Instalar de todas formas** (es un APK de depuración, firmado con una llave de desarrollo, no publicado en la tienda).
+3. Abrir **Última Milla** y entrar con un repartidor de prueba (`README.md`). La primera vez que se usa la cámara o la
+   ubicación, la app pide el permiso.
+4. Para actualizar, instalar encima el APK nuevo. Si Android dice que el paquete no es compatible o hay conflicto,
+   desinstalar la versión anterior primero: cada ejecución puede firmar con una llave de depuración distinta.
 
 ## Probar la imagen en local (opcional)
 
